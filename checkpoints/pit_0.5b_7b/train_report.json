@@ -1,0 +1,17 @@
+{
+  "n_questions_total": 1800,
+  "n_questions_train": 1530,
+  "n_questions_val": 270,
+  "n_samples_train": 24478,
+  "n_samples_val": 4320,
+  "auroc_rescue8": 0.7117062201439771,
+  "auroc_raw_entropy": 0.6540267362687864,
+  "auroc_harm8": 0.6719765011579958,
+  "auroc_voi_pure": 0.6603255644603722,
+  "auroc_q2": 0.7432262648866018,
+  "auroc_q4": 0.8043252325754037,
+  "beta_adv": 0.02,
+  "n_params_factorized": 104774,
+  "n_params_direct": 88758,
+  "router_latency_ms": 0.5227915899959044
+}

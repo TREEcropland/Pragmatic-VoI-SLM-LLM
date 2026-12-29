@@ -1,0 +1,14 @@
+# Core deep learning & LLM inference (tested on Python 3.10 + CUDA 12.8)
+torch>=2.4.0
+transformers>=4.46.0
+accelerate>=0.34.0
+datasets>=3.0.0
+huggingface-hub>=0.25.0
+safetensors>=0.4.5
+tokenizers>=0.20.0
+
+# Scientific computing, symbolic math grading (MATH-500), and plotting
+numpy>=1.26.0
+sympy>=1.13.0
+matplotlib>=3.9.0
+tqdm>=4.66.0

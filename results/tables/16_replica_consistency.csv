@@ -1,0 +1,4 @@
+k_size,n_uncertain_steps,bf16_vs_bf16_bit_matched_pct,bf16_vs_fp16_exact_order_pct,bf16_vs_fp16_set_match_pct
+K2,2551,100.0,96.55,97.84
+K4,2551,100.0,88.87,94.94
+K8,2551,100.0,59.78,87.18

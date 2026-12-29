@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pit-collab"
+version = "1.0.0"
+description = "Pragmatic Value-of-Information Control for Token-Level Small-Large Language Model Collaboration"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "Jijia Tian" },
+    { name = "Mu Jia" },
+    { name = "Junting Chen" },
+    { name = "Pooi-Yuen Kam" },
+]
+dependencies = [
+    "torch>=2.4.0",
+    "transformers>=4.46.0",
+    "accelerate>=0.34.0",
+    "datasets>=3.0.0",
+    "huggingface-hub>=0.25.0",
+    "safetensors>=0.4.5",
+    "tokenizers>=0.20.0",
+    "numpy>=1.26.0",
+    "sympy>=1.13.0",
+    "matplotlib>=3.9.0",
+    "tqdm>=4.66.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

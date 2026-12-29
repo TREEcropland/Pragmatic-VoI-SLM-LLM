@@ -1,0 +1,36 @@
+# Python / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Experiment outputs, large datasets, raw shards, and logs
+outputs/
+data/
+logs/
+*.log
+*.npz
+*.tmp
+
+# Keep curated checkpoints and summary tables tracked
+!checkpoints/
+!checkpoints/**
+!results/
+!results/**
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
