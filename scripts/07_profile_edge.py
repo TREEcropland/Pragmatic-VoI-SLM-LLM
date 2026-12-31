@@ -27,7 +27,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from datasets import load_dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 from transformers.cache_utils import DynamicCache
 
 from pit_collab import common_utils as cu
@@ -142,10 +142,10 @@ def profile_router_and_sit(slm, tok, common_vocab, device, out_dir, base_latency
 
         def one_sit_jsd():
             cache8 = DynamicCache()
-            for li, layer in enumerate(past.layers):
+            for li, k_t, v_t in cu.iter_kv_cache(past):
                 cache8.update(
-                    layer.keys.expand(8, -1, -1, -1).contiguous(),
-                    layer.values.expand(8, -1, -1, -1).contiguous(),
+                    k_t.expand(8, -1, -1, -1).contiguous(),
+                    v_t.expand(8, -1, -1, -1).contiguous(),
                     li,
                 )
             ho = slm.model(input_ids=tk_ids.view(8, 1), past_key_values=cache8, output_hidden_states=True, use_cache=False)
@@ -173,6 +173,25 @@ def profile_router_and_sit(slm, tok, common_vocab, device, out_dir, base_latency
     results["sit_jsd_gpu_ms"] = round(sit_jsd_ms, 4)
     if base_latency_json and os.path.exists(base_latency_json):
         results["base_models"] = json.load(open(base_latency_json, encoding="utf-8"))
+    else:
+        # Measure single-batch SLM decode latency directly when no cached latency_profile.json is supplied
+        with torch.inference_mode():
+            n_bench_toks = 64
+            _ = slm.generate(prompt, max_new_tokens=16, do_sample=False)
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            out_b = slm.generate(prompt, max_new_tokens=n_bench_toks, do_sample=False)
+            if device.type == "cuda":
+                torch.cuda.synchronize()
+            n_gen = max(1, out_b.shape[1] - prompt.shape[1])
+            slm_ms_tok = (time.perf_counter() - t0) * 1000.0 / n_gen
+        results["base_models"] = {
+            "Qwen2.5-0.5B-Instruct": {
+                "params": int(sum(p.numel() for p in slm.parameters())),
+                "decode_ms_per_tok": round(slm_ms_tok, 3),
+            }
+        }
 
     with open(os.path.join(out_dir, "edge_latency_profile.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
@@ -403,8 +422,8 @@ def compute_counterfactual_and_calibration(train_data_dir, ckpt_path, out_dir):
 @torch.inference_mode()
 def check_replica_precision_consistency(slm_model, tok, common_vocab, device, out_dir):
     print("\n=== 4. CLOUD-MIRRORED SLM REPLICA CONSISTENCY AUDIT (50 GSM8K QS) ===", flush=True)
-    slm_bf16 = AutoModelForCausalLM.from_pretrained(slm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
-    slm_fp16 = AutoModelForCausalLM.from_pretrained(slm_model, device_map={"": 0}, dtype=torch.float16).eval()
+    slm_bf16 = cu.load_causal_lm(slm_model, device, dtype=torch.bfloat16)
+    slm_fp16 = cu.load_causal_lm(slm_model, device, dtype=torch.float16)
     ds = load_dataset("openai/gsm8k", "main", split="test")
     indices = list(range(len(ds)))
     random.Random(42).shuffle(indices)
@@ -465,7 +484,7 @@ def main():
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
     tok.padding_side = "left"
-    slm = AutoModelForCausalLM.from_pretrained(args.slm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
+    slm = cu.load_causal_lm(args.slm_model, device, dtype=torch.bfloat16)
     common_vocab = min(slm.config.vocab_size, len(tok))
 
     profile_router_and_sit(slm, tok, common_vocab, device, args.out_dir, args.base_latency_json)

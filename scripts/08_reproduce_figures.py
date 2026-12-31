@@ -760,29 +760,33 @@ def main():
         mc_out[lbl] = r
         print(f"  {lbl:74s} | {r['acc_a']:5.2f}% vs {r['acc_b']:5.2f}% ({r['diff']:+6.2f}) | p={r['p']:.3e}")
 
-    slm_ms = edge_lat["base_models"]["Qwen2.5-0.5B-Instruct"]["decode_ms_per_tok"]
-    llm_ms = edge_lat["base_models"]["Qwen2.5-7B-Instruct"]["decode_ms_per_tok"]
-    pit_cpu_ms = edge_lat["pit_0.5b"]["cpu_1core_ms"]
-    sit_jsd_ms = edge_lat["sit_jsd_gpu_ms"]
     e2e_lat = {}
-    for name, st, r_ms_per_unc in [
-        ("Edge SLM Only (0.5B)", gsm["slm_only"][0], 0.0),
-        ("Ours: Factorized PIT (lambda=0.0065, 72.5%)", gsm["ours_pit_dynk"][3], pit_cpu_ms),
-        ("Ours: Factorized PIT (lambda=0.0012, 85.7%)", gsm["ours_pit_dynk"][5], pit_cpu_ms),
-        ("SIT-JSD + Dyn-K (tau=0.30, 80.7%)", gsm["sit_jsd_dynk"][4], sit_jsd_ms),
-        ("S2T Fixed K=8 (tau=0.55, 81.9%)", gsm["s2t_fixed8"][3], 0.0),
-        ("S2T Fixed K=8 (tau=0.30, 86.7%)", gsm["s2t_fixed8"][4], 0.0),
-        ("Entropy Takeover (tau=0.30, 87.6%)", gsm["entropy_takeover"][4], 0.0),
-        ("Cloud LLM Only (7B, 92.0%)", gsm["llm_only"][0], 0.0),
-    ]:
-        row = {"acc": round(st["acc"], 2), "calls": round(st["calls"], 1), "len": round(st["len"], 1)}
-        for rtt in (20, 50, 100):
-            if "Cloud LLM Only" in name:
-                sec = (rtt + st["len"] * llm_ms) / 1000.0
-            else:
-                sec = (st["len"] * slm_ms + 0.25 * st["len"] * r_ms_per_unc + st["calls"] * (rtt + llm_ms)) / 1000.0
-            row[f"rtt_{rtt}ms_s"] = round(sec, 2)
-        e2e_lat[name] = row
+    base_models = edge_lat.get("base_models", {})
+    if "Qwen2.5-0.5B-Instruct" in base_models and "Qwen2.5-7B-Instruct" in base_models:
+        slm_ms = base_models["Qwen2.5-0.5B-Instruct"]["decode_ms_per_tok"]
+        llm_ms = base_models["Qwen2.5-7B-Instruct"]["decode_ms_per_tok"]
+        pit_cpu_ms = edge_lat["pit_0.5b"]["cpu_1core_ms"]
+        sit_jsd_ms = edge_lat["sit_jsd_gpu_ms"]
+        for name, st, r_ms_per_unc in [
+            ("Edge SLM Only (0.5B)", gsm["slm_only"][0], 0.0),
+            ("Ours: Factorized PIT (lambda=0.0065, 72.5%)", gsm["ours_pit_dynk"][3], pit_cpu_ms),
+            ("Ours: Factorized PIT (lambda=0.0012, 85.7%)", gsm["ours_pit_dynk"][5], pit_cpu_ms),
+            ("SIT-JSD + Dyn-K (tau=0.30, 80.7%)", gsm["sit_jsd_dynk"][4], sit_jsd_ms),
+            ("S2T Fixed K=8 (tau=0.55, 81.9%)", gsm["s2t_fixed8"][3], 0.0),
+            ("S2T Fixed K=8 (tau=0.30, 86.7%)", gsm["s2t_fixed8"][4], 0.0),
+            ("Entropy Takeover (tau=0.30, 87.6%)", gsm["entropy_takeover"][4], 0.0),
+            ("Cloud LLM Only (7B, 92.0%)", gsm["llm_only"][0], 0.0),
+        ]:
+            row = {"acc": round(st["acc"], 2), "calls": round(st["calls"], 1), "len": round(st["len"], 1)}
+            for rtt in (20, 50, 100):
+                if "Cloud LLM Only" in name:
+                    sec = (rtt + st["len"] * llm_ms) / 1000.0
+                else:
+                    sec = (st["len"] * slm_ms + 0.25 * st["len"] * r_ms_per_unc + st["calls"] * (rtt + llm_ms)) / 1000.0
+                row[f"rtt_{rtt}ms_s"] = round(sec, 2)
+            e2e_lat[name] = row
+    else:
+        print("[NOTE] Skipping E2E latency projection (Qwen2.5-0.5B/7B decode_ms_per_tok not present in edge_latency_profile.json).")
 
     dual_curves = pack_dual_curves(dual_raw)
     plot_fig2_diagnostics(diag, gsm, args.out_dir)

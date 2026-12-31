@@ -27,7 +27,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from datasets import load_dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from pit_collab import common_utils as cu
 
@@ -70,8 +70,8 @@ def run_worker(args):
         tok.pad_token_id = tok.eos_token_id
     tok.padding_side = "left"
 
-    slm = AutoModelForCausalLM.from_pretrained(args.slm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
-    llm = AutoModelForCausalLM.from_pretrained(args.llm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
+    slm = cu.load_causal_lm(args.slm_model, device, dtype=torch.bfloat16)
+    llm = cu.load_causal_lm(args.llm_model, device, dtype=torch.bfloat16)
     common_vocab = min(slm.config.vocab_size, llm.config.vocab_size, len(tok))
     h_dim = int(slm.config.hidden_size)
     flag_tbl = cu.TokenFlagTable(tok, common_vocab)

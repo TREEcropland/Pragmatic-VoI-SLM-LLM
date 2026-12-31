@@ -6,6 +6,8 @@ from .common_utils import (
     PenultimateHook,
     SITTokenTable,
     TokenFlagTable,
+    iter_kv_cache,
+    load_causal_lm,
 )
 from .router import (
     DirectVoIRouter,
@@ -22,6 +24,8 @@ __all__ = [
     "TokenFlagTable",
     "SITTokenTable",
     "PenultimateHook",
+    "load_causal_lm",
+    "iter_kv_cache",
     "FactorizedPITRouter",
     "DirectVoIRouter",
     "step_communication_cost",

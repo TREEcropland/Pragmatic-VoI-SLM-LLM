@@ -276,6 +276,39 @@ class PenultimateHook:
         self._handle.remove()
 
 
+def load_causal_lm(model_name_or_path: str, device: torch.device, dtype: torch.dtype = torch.bfloat16):
+    """Load an AutoModelForCausalLM portably across transformers 4.x/5.x and CUDA/CPU."""
+    import transformers
+    from transformers import AutoModelForCausalLM
+
+    ver_parts = []
+    for tok in transformers.__version__.split(".")[:2]:
+        digits = "".join(ch for ch in tok if ch.isdigit())
+        ver_parts.append(int(digits) if digits else 0)
+    use_dtype_kw = tuple(ver_parts) >= (4, 56)
+
+    kwargs = {"dtype": dtype} if use_dtype_kw else {"torch_dtype": dtype}
+    if device.type == "cuda":
+        kwargs["device_map"] = {"": device.index or 0}
+        model = AutoModelForCausalLM.from_pretrained(model_name_or_path, **kwargs)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(model_name_or_path, **kwargs).to(device)
+    return model.eval()
+
+
+def iter_kv_cache(past_key_values):
+    """Yield (layer_idx, key_tensor, value_tensor) across transformers 4.x, 5.x, and tuple caches."""
+    if hasattr(past_key_values, "layers"):
+        for li, layer in enumerate(past_key_values.layers):
+            yield li, layer.keys, layer.values
+    elif hasattr(past_key_values, "key_cache") and hasattr(past_key_values, "value_cache"):
+        for li, (k, v) in enumerate(zip(past_key_values.key_cache, past_key_values.value_cache)):
+            yield li, k, v
+    else:
+        for li, (k, v) in enumerate(past_key_values):
+            yield li, k, v
+
+
 def build_prompt_ids(question: str, tokenizer, dataset_type: str = "gsm8k") -> torch.Tensor:
     sys_p = SYSTEM_PROMPT_GSM8K if dataset_type == "gsm8k" else SYSTEM_PROMPT_MATH
     msgs = [

@@ -233,10 +233,10 @@ def run_collab_batched(
                         rep_idx = torch.tensor([bi for bi in j_idxs for _ in range(8)], dtype=torch.long, device=device)
                         cand_tok = tk_ids[j_idxs].reshape(m_cnt * 8, 1)
                         cache_m = DynamicCache()
-                        for li, layer in enumerate(slm_past.layers):
+                        for li, k_t, v_t in cu.iter_kv_cache(slm_past):
                             cache_m.update(
-                                layer.keys.index_select(0, rep_idx),
-                                layer.values.index_select(0, rep_idx),
+                                k_t.index_select(0, rep_idx),
+                                v_t.index_select(0, rep_idx),
                                 li,
                             )
                         attn_m = torch.cat(

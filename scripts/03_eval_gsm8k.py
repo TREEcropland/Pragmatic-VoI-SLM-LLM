@@ -25,7 +25,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from datasets import load_dataset
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from pit_collab import collab_engine as ce
 from pit_collab import common_utils as cu
@@ -72,7 +72,7 @@ def build_sit_jsd_configs():
     ]
 
 
-def merge_sit_jsd_shards(out_dir: str, num_workers: int):
+def merge_sit_jsd_shards(out_dir: str, num_workers: int, expected_n: int = 1319):
     for tag, _, _, _, _, _ in build_sit_jsd_configs():
         merged = {}
         for wid in range(num_workers):
@@ -82,7 +82,7 @@ def merge_sit_jsd_shards(out_dir: str, num_workers: int):
                     if line.strip():
                         r = json.loads(line)
                         merged[r["idx"]] = r
-        assert len(merged) == 1319, f"Merge failed for {tag}: got {len(merged)} != 1319"
+        assert len(merged) == expected_n, f"Merge failed for {tag}: got {len(merged)} != {expected_n}"
         fp = os.path.join(out_dir, f"{tag}.jsonl")
         with open(fp, "w", encoding="utf-8") as fout:
             for idx in sorted(merged.keys()):
@@ -111,7 +111,7 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
 
     if args.mode == "merge_sit_jsd":
-        merge_sit_jsd_shards(args.out_dir, args.num_workers)
+        merge_sit_jsd_shards(args.out_dir, args.num_workers, expected_n=args.num_samples)
         return
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
@@ -125,8 +125,8 @@ def main():
         tok.pad_token_id = tok.eos_token_id
     tok.padding_side = "left"
 
-    slm = AutoModelForCausalLM.from_pretrained(args.slm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
-    llm = AutoModelForCausalLM.from_pretrained(args.llm_model, device_map={"": 0}, dtype=torch.bfloat16).eval()
+    slm = cu.load_causal_lm(args.slm_model, device, dtype=torch.bfloat16)
+    llm = cu.load_causal_lm(args.llm_model, device, dtype=torch.bfloat16)
     common_vocab = min(slm.config.vocab_size, llm.config.vocab_size, len(tok))
     emb_w = F.normalize(slm.get_input_embeddings().weight[:common_vocab].float(), dim=-1)
     flag_tbl = cu.TokenFlagTable(tok, common_vocab)
